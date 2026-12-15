@@ -43,6 +43,7 @@ nav.bar a.plus svg{width:28px;height:28px}
 .hero{background:linear-gradient(135deg,#1d2f8a,#0f1c55);border-radius:22px;padding:20px;position:relative;overflow:hidden}
 .hero .car{font-family:"Red Hat Display";font-weight:800;font-size:28px}
 .hero .sub{color:var(--mute);font-size:14px}
+.hero .vin{position:relative;z-index:1;font-size:13px;color:var(--mute);letter-spacing:.5px;margin-top:2px;user-select:all}
 .swc{position:relative;z-index:1;border:1px solid #ffffff40;background:#ffffff14;border-radius:99px;padding:6px 12px;font-size:13px;margin:6px 0 2px;min-height:34px}
 .carrow.on{outline:2px solid var(--acc)}
 .hero .odo{font-family:"Red Hat Display";font-weight:800;font-size:46px;letter-spacing:-1px;margin-top:14px;color:var(--acc);line-height:1}
@@ -287,7 +288,7 @@ V.home=()=>{const c=car();const odo=curOdo();const cons=avgCons();const now=toda
  const recent=sorted().slice(0,5);
  return `${header('Auto istorija')}
 <div class="hero"><svg class="gauge" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.2">${P.odo}</svg>
-<div class="car">${esc(c.name)}</div>${S.cars.length>1?`<button class="swc" data-go="cars">Keisti automobilį ▾</button>`:''}<div class="sub">${esc([c.year,c.plate,c.fuel].filter(Boolean).join(' · '))}</div>
+<div class="car">${esc(c.name)}</div>${S.cars.length>1?`<button class="swc" data-go="cars">Keisti automobilį ▾</button>`:''}<div class="sub">${esc([c.year,c.plate,c.fuel].filter(Boolean).join(' · '))}</div>${c.vin?`<div class="vin">VIN ${esc(c.vin)}</div>`:''}
 <div class="odo">${Math.round(odo).toLocaleString('lt-LT')}<small>km</small></div></div>
 <div class="tiles">
 <div class="tile"><div class="v">${cons?f1(cons):'–'}</div><div class="l">l/100 km vidurkis</div></div>
@@ -421,10 +422,10 @@ V.more=()=>`${header('Daugiau')}<div class="menu">
 <button data-go="reminders">${ico('bell')}<span>Priminimai<small>Tepalai, TA, draudimas, padangos</small></span></button>
 <button data-go="cars">${ico('car')}<span>Automobiliai<small>${S.cars.length>1?S.cars.length+' automobiliai · aktyvus '+esc(car().name):esc(car().name)+' · pridėti dar vieną'}</small></span></button>
 <button data-go="backup">${ico('save')}<span>Atsarginė kopija<small>Eksportas į JSON ir CSV (Excel), importas</small></span></button>
-<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.3</small></span></button></div>
+<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.3.1</small></span></button></div>
 ${persist?'':'<p class="warn" style="margin-top:14px">Šioje naršyklėje duomenų išsaugoti nepavyksta – jie dings uždarius langą. Pasidarykite atsarginę kopiją.</p>'}`;
 V.cars=()=>{const a=car();return `${header('Automobiliai','more')}<div class="list">${S.cars.map(c=>{const n=S.entries.filter(e=>e.carId===c.id);const o=n.reduce((m,e)=>Math.max(m,e.odo||0),c.startOdo||0);
- return `<div class="row carrow ${c.id===a.id?'on':''}"><span class="ic" style="background:${c.id===a.id?'var(--acc)':'var(--card2)'};color:${c.id===a.id?'#0b1433':'var(--ink)'}">${ico('car')}</span><button class="mid" style="all:unset;flex:1;cursor:pointer" data-act="carsel" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}</div><div class="s">${esc([c.year,c.plate].filter(Boolean).join(' · '))} · ${km(o)} · ${n.length} įr.</div></button><button class="ib" data-go="car-${esc(c.id)}" aria-label="Redaguoti">${ico('edit')}</button></div>`}).join('')}</div>
+ return `<div class="row carrow ${c.id===a.id?'on':''}"><span class="ic" style="background:${c.id===a.id?'var(--acc)':'var(--card2)'};color:${c.id===a.id?'#0b1433':'var(--ink)'}">${ico('car')}</span><button class="mid" style="all:unset;flex:1;cursor:pointer" data-act="carsel" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}</div><div class="s">${esc([c.year,c.plate].filter(Boolean).join(' · '))} · ${km(o)} · ${n.length} įr.</div>${c.vin?`<div class="s">VIN ${esc(c.vin)}</div>`:''}</button><button class="ib" data-go="car-${esc(c.id)}" aria-label="Redaguoti">${ico('edit')}</button></div>`}).join('')}</div>
 <div style="height:14px"></div><button class="btn p w" data-go="carnew">+ Pridėti automobilį</button>
 <p class="hint">Paspausk ant automobilio, kad jį pasirinktum. Visi įrašai, statistika ir priminimai rodomi pasirinktam automobiliui.</p>`};
 V.car=(id)=>{const c=S.cars.find(x=>x.id===id)||car();return `${header('Redaguoti automobilį','cars')}${carForm(c,'Išsaugoti')}`};
@@ -451,7 +452,7 @@ V.backup=()=>`${header('Atsarginė kopija','more')}
 <button data-act="impjson">${ico('back')}<span>Atkurti iš JSON failo<small>Pakeis visus dabartinius duomenis</small></span></button></div>
 <input type="file" id="impIn" accept=".json,application/json" hidden>
 <h2 class="sec">Arba įklijuokite JSON</h2><textarea class="inp" id="impTxt" placeholder="{ ... }"></textarea><div style="height:8px"></div><button class="btn w" data-act="imptxt">Atkurti iš teksto</button>`;
-V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.3 – keli automobiliai, didžiosios raidės.
+V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.3.1 – keli automobiliai, didžiosios raidės, VIN rodomas.
 Įrašai, istorija, rida, kuro sąnaudos, priminimai, statistika, atsarginė kopija.
 
 Kitas etapas: kvitų skenavimas ir automatinis laukų užpildymas.
