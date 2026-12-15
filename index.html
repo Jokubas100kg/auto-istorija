@@ -85,6 +85,7 @@ form.f{display:flex;flex-direction:column;gap:12px}
 .chip{border:1px solid var(--line);background:transparent;border-radius:99px;padding:8px 14px;white-space:nowrap;min-height:40px}
 .chip.on{background:var(--acc);color:#0b1433;border-color:var(--acc);font-weight:700}
 label.fl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.inp:not([type=date]):not([inputmode]):not(select),textarea.inp:not(#impTxt){text-transform:uppercase}
 .inp,select.inp,textarea.inp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;color:var(--ink);width:100%}
 textarea.inp{min-height:80px;resize:vertical}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -244,6 +245,9 @@ function title(e){
 
 /* VIN: 17 simbolių, raidės ir skaitmenys, be I, O, Q */
 function vinCheck(v){v=(v||'').trim().toUpperCase();if(!v)return'';if(/[IOQ]/.test(v))return'VIN negali turėti raidžių I, O ir Q (gal ten 1 arba 0?)';if(/[^A-Z0-9]/.test(v))return'VIN gali turėti tik raides ir skaitmenis';if(v.length!==17)return`VIN turi būti 17 simbolių, dabar ${v.length}`;return''}
+/* Visur didžiosios raidės (išskyrus JSON importo laukelį ir skaičius) */
+const isUp=(el)=>el&&el.id!=='impTxt'&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&['text','search',''].includes(el.getAttribute('type')||'')&&!['numeric','decimal'].includes(el.getAttribute('inputmode'))));
+function upAll(){document.querySelectorAll('input,textarea').forEach(el=>{if(isUp(el))el.setAttribute('autocapitalize','characters')})}
 /* ---------- UI pagalbinės ---------- */
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 function ask(text,okLabel='Taip',danger=false){return new Promise(res=>{const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box"><p>${esc(text)}</p><div class="btns"><button class="btn" data-a="0">Atšaukti</button><button class="btn ${danger?'d':'p'}" data-a="1">${esc(okLabel)}</button></div></div>`;m.onclick=(ev)=>{const a=ev.target.closest('[data-a]');if(a||ev.target===m){m.remove();res(a?.dataset.a==='1')}};document.body.appendChild(m)})}
@@ -417,7 +421,7 @@ V.more=()=>`${header('Daugiau')}<div class="menu">
 <button data-go="reminders">${ico('bell')}<span>Priminimai<small>Tepalai, TA, draudimas, padangos</small></span></button>
 <button data-go="cars">${ico('car')}<span>Automobiliai<small>${S.cars.length>1?S.cars.length+' automobiliai · aktyvus '+esc(car().name):esc(car().name)+' · pridėti dar vieną'}</small></span></button>
 <button data-go="backup">${ico('save')}<span>Atsarginė kopija<small>Eksportas į JSON ir CSV (Excel), importas</small></span></button>
-<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.2</small></span></button></div>
+<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.3</small></span></button></div>
 ${persist?'':'<p class="warn" style="margin-top:14px">Šioje naršyklėje duomenų išsaugoti nepavyksta – jie dings uždarius langą. Pasidarykite atsarginę kopiją.</p>'}`;
 V.cars=()=>{const a=car();return `${header('Automobiliai','more')}<div class="list">${S.cars.map(c=>{const n=S.entries.filter(e=>e.carId===c.id);const o=n.reduce((m,e)=>Math.max(m,e.odo||0),c.startOdo||0);
  return `<div class="row carrow ${c.id===a.id?'on':''}"><span class="ic" style="background:${c.id===a.id?'var(--acc)':'var(--card2)'};color:${c.id===a.id?'#0b1433':'var(--ink)'}">${ico('car')}</span><button class="mid" style="all:unset;flex:1;cursor:pointer" data-act="carsel" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}</div><div class="s">${esc([c.year,c.plate].filter(Boolean).join(' · '))} · ${km(o)} · ${n.length} įr.</div></button><button class="ib" data-go="car-${esc(c.id)}" aria-label="Redaguoti">${ico('edit')}</button></div>`}).join('')}</div>
@@ -447,7 +451,7 @@ V.backup=()=>`${header('Atsarginė kopija','more')}
 <button data-act="impjson">${ico('back')}<span>Atkurti iš JSON failo<small>Pakeis visus dabartinius duomenis</small></span></button></div>
 <input type="file" id="impIn" accept=".json,application/json" hidden>
 <h2 class="sec">Arba įklijuokite JSON</h2><textarea class="inp" id="impTxt" placeholder="{ ... }"></textarea><div style="height:8px"></div><button class="btn w" data-act="imptxt">Atkurti iš teksto</button>`;
-V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.2 – keli automobiliai.
+V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.3 – keli automobiliai, didžiosios raidės.
 Įrašai, istorija, rida, kuro sąnaudos, priminimai, statistika, atsarginė kopija.
 
 Kitas etapas: kvitų skenavimas ir automatinis laukų užpildymas.
@@ -473,21 +477,21 @@ function render(){
  else if(h==='about'){html=V.about();nav='more'}
  else{html=V.home()}
  if(!h.startsWith('add')&&!h.startsWith('edit-'))draft=null;
- $('#app').innerHTML=html;drawNav(nav);if(!S.cars.length)$('#nav').innerHTML='';after&&after();window.scrollTo(0,0)}
+ $('#app').innerHTML=html;upAll();drawNav(nav);if(!S.cars.length)$('#nav').innerHTML='';after&&after();window.scrollTo(0,0)}
 window.addEventListener('hashchange',render);
 
 /* ---------- įvykiai ---------- */
 document.addEventListener('click',async ev=>{
  const g=ev.target.closest('[data-go]');if(g){ev.preventDefault();if(draft&&$('#entF'))readForm();go(g.dataset.go);return}
  const fl=ev.target.closest('[data-filter]');if(fl){hFilter=fl.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('on',b===fl));histList();return}
- const ty=ev.target.closest('[data-type]');if(ty){readForm();draft.type=ty.dataset.type;$('#app').innerHTML=V.form();drawPhotos();return}
+ const ty=ev.target.closest('[data-type]');if(ty){readForm();draft.type=ty.dataset.type;$('#app').innerHTML=V.form();upAll();drawPhotos();return}
  const dp=ev.target.closest('[data-delph]');if(dp){draft.photos.splice(+dp.dataset.delph,1);drawPhotos();return}
  const im=ev.target.closest('img[data-img]');if(im){showImg(draft.photos[+im.dataset.img]);return}
  const sh=ev.target.closest('img[data-show]');if(sh){showImg(sh.src);return}
  const a=ev.target.closest('[data-act]');if(!a)return;const act=a.dataset.act,id=a.dataset.id;
  if(act==='scan'){if(!$('#entF')){draft=newDraft('fuel');go('add-fuel');setTimeout(()=>$('#phIn')?.click(),60)}else $('#phIn').click();toast('Atpažinimas – kitame etape. Nuotrauka bus pridėta prie įrašo.');}
  if(act==='addph')$('#phIn').click();
- if(act==='addpart')$('#parts').insertAdjacentHTML('beforeend',partRow({}));
+ if(act==='addpart'){$('#parts').insertAdjacentHTML('beforeend',partRow({}));upAll()}
  if(act==='delpart'){const r=a.closest('.part');if($('#parts').children.length>1)r.remove();else r.querySelectorAll('input').forEach(i=>i.value='')}
  if(act==='edit'){draft=null;go('edit-'+id)}
  if(act==='carsel'){S.meta.activeCar=id;saveMeta();hFilter='all';hQuery='';toast(car().name);go('home')}
@@ -508,6 +512,7 @@ document.addEventListener('click',async ev=>{
  if(act==='imptxt')restore($('#impTxt').value);
 });
 document.addEventListener('input',ev=>{
+ const t=ev.target;if(isUp(t)&&!ev.isComposing){const u=t.value.toUpperCase();if(u!==t.value){const a=t.selectionStart,b=t.selectionEnd;t.value=u;try{t.setSelectionRange(a,b)}catch(e){}}}
  if(ev.target.id==='vin'){const p=ev.target.selectionStart;ev.target.value=ev.target.value.toUpperCase().replace(/\s/g,'');try{ev.target.setSelectionRange(p,p)}catch(e){}const v=ev.target.value;const m=vinCheck(v);const el=$('#vinMsg');el.className=m?'warn':'hint';el.textContent=v?(m||'✓ VIN tinkamas'):'';}
  if(ev.target.id==='q'){hQuery=ev.target.value;histList()}
  const F=$('#entF');if(F&&draft?.type==='fuel'&&['liters','price','total'].includes(ev.target.name)){ev.target.dataset.touched=1}
