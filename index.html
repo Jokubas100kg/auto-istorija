@@ -23,7 +23,10 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat 
 h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
+a,button,input,select,textarea,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active,.row:active,nav.bar a:active{transform:scale(.97);opacity:.85}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+body{-webkit-font-smoothing:antialiased}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -52,7 +55,7 @@ nav.bar a.plus svg{width:28px;height:28px}
 <div id="app"><p style="padding:40px 0;color:#9aa6d6">Kraunama…</p></div>
 
 <style>
-.hero{background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 62%,#000));color:var(--onacc);border-radius:22px;padding:20px;position:relative;overflow:hidden;box-shadow:0 10px 30px -12px var(--acc)}
+.hero{background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 62%,#000));color:var(--onacc);border-radius:22px;padding:20px;position:relative;overflow:hidden}
 .hero .car{font-family:"Red Hat Display";font-weight:800;font-size:28px}
 .hero .sub{opacity:.8;font-size:14px}
 .hero .vin{position:relative;z-index:1;font-size:13px;opacity:.75;letter-spacing:.5px;margin-top:2px;user-select:all}
@@ -260,7 +263,7 @@ function title(e){
  return 'Ridos įrašas'}
 
 /* VIN: 17 simbolių, raidės ir skaitmenys, be I, O, Q */
-function vinCheck(v){v=(v||'').trim().toUpperCase();if(!v)return'';if(/[IOQ]/.test(v))return'VIN negali turėti raidžių I, O ir Q (gal ten 1 arba 0?)';if(/[^A-Z0-9]/.test(v))return'VIN gali turėti tik raides ir skaitmenis';if(v.length!==17)return`VIN turi būti 17 simbolių, dabar ${v.length}`;return''}
+function vinCheck(v){v=(v||'').replace(/\s/g,'').toUpperCase();if(!v)return'';if(/[IOQ]/.test(v))return'VIN negali turėti raidžių I, O ir Q (gal ten 1 arba 0?)';if(/[^A-Z0-9]/.test(v))return'VIN gali turėti tik raides ir skaitmenis';if(v.length!==17)return`VIN turi būti 17 simbolių, dabar ${v.length}`;return''}
 /* Visur didžiosios raidės (išskyrus JSON importo laukelį ir skaičius) */
 const isUp=(el)=>el&&el.id!=='impTxt'&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&['text','search',''].includes(el.getAttribute('type')||'')&&!['numeric','decimal'].includes(el.getAttribute('inputmode'))));
 function upAll(){document.querySelectorAll('input,textarea').forEach(el=>{if(isUp(el))el.setAttribute('autocapitalize','characters')})}
@@ -379,7 +382,7 @@ V.form=()=>{const d=draft;const t=d.type;const editing=!!d.id;
 function partRow(p){return `<div class="part"><input class="inp" data-p="name" placeholder="Dalis" value="${esc(p.name??'')}"><input class="inp" data-p="code" placeholder="Kodas" value="${esc(p.code??'')}"><input class="inp" data-p="price" inputmode="decimal" placeholder="€" value="${esc(p.price??'')}"><button type="button" class="x" data-act="delpart" aria-label="Pašalinti">✕</button></div>`}
 function drawPhotos(){const el=$('#photos');if(!el)return;el.innerHTML=draft.photos.map((s,i)=>`<div class="ph"><img alt="Nuotrauka ${i+1}" data-img="${i}"><button type="button" class="x" data-delph="${i}" aria-label="Pašalinti">✕</button></div>`).join('')+`<button type="button" class="addph" data-act="addph">+ Foto</button>`;
  el.querySelectorAll('img[data-img]').forEach(im=>im.src=draft.photos[+im.dataset.img])}
-function readForm(){const F=$('#entF');const fd_=new FormData(F);const o={};for(const [k,v] of fd_.entries())o[k]=v;
+function readForm(){const F=$('#entF');F.querySelectorAll('input,textarea').forEach(el=>{if(isUp(el))el.value=el.value.toUpperCase()});const fd_=new FormData(F);const o={};for(const [k,v] of fd_.entries())o[k]=v;
  const d=draft;d.date=o.date||today();d.odo=num(o.odo);d.note=o.note||'';
  ['title','station','shop','kind','category','warranty','codes'].forEach(k=>{if(k in o)d[k]=o[k]});
  if(d.type==='fuel'){d.liters=num(o.liters);d.price=num(o.price);d.total=num(o.total);d.full=!!F.full?.checked;d.missed=!!F.missed?.checked}
@@ -444,7 +447,7 @@ V.more=()=>`${header('Daugiau')}<div class="menu">
 <button data-go="cars">${ico('car')}<span>Automobiliai<small>${S.cars.length>1?S.cars.length+' automobiliai · aktyvus '+esc(car().name):esc(car().name)+' · pridėti dar vieną'}</small></span></button>
 <button data-go="look">${ico('palette')}<span>Išvaizda<small>Šviesus / tamsus režimas, spalva</small></span></button>
 <button data-go="backup">${ico('save')}<span>Atsarginė kopija<small>Eksportas į JSON ir CSV (Excel), importas</small></span></button>
-<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.4</small></span></button></div>
+<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.4.1</small></span></button></div>
 ${persist?'':'<p class="warn" style="margin-top:14px">Šioje naršyklėje duomenų išsaugoti nepavyksta – jie dings uždarius langą. Pasidarykite atsarginę kopiją.</p>'}`;
 V.cars=()=>{const a=car();return `${header('Automobiliai','more')}<div class="list">${S.cars.map(c=>{const n=S.entries.filter(e=>e.carId===c.id);const o=n.reduce((m,e)=>Math.max(m,e.odo||0),c.startOdo||0);
  return `<div class="row carrow ${c.id===a.id?'on':''}"><span class="ic" style="background:${c.id===a.id?'var(--acc)':'var(--card2)'};color:${c.id===a.id?'var(--onacc)':'var(--ink)'}">${ico('car')}</span><button class="mid" style="all:unset;flex:1;cursor:pointer" data-act="carsel" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}</div><div class="s">${esc([c.year,c.plate].filter(Boolean).join(' · '))} · ${km(o)} · ${n.length} įr.</div>${c.vin?`<div class="s">VIN ${esc(c.vin)}</div>`:''}</button><button class="ib" data-go="car-${esc(c.id)}" aria-label="Redaguoti">${ico('edit')}</button></div>`}).join('')}</div>
@@ -479,7 +482,7 @@ V.look=()=>{const t=document.documentElement.dataset.theme||'auto',a=document.do
 <p class="hint">Automatinis seka telefono nustatymą: dieną šviesus, naktį tamsus.</p>
 <h2 class="sec">Spalva</h2><div class="sw">${ACCENTS.map(([k,l,c])=>`<button class="${a===k?'on':''}" style="background:${c}" data-act="setaccent" data-id="${k}" aria-label="${l}" title="${l}"></button>`).join('')}</div>
 <div style="height:18px"></div><div class="hero"><div class="car">Peržiūra</div><div class="sub">Taip atrodys pradžios ekranas</div><div class="odo">123 456<small>km</small></div></div>`};
-V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.4 – nauja išvaizda, šviesus ir tamsus režimas.
+V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.4.1 – greitesnis veikimas.
 Įrašai, istorija, rida, kuro sąnaudos, priminimai, statistika, atsarginė kopija.
 
 Kitas etapas: kvitų skenavimas ir automatinis laukų užpildymas.
@@ -544,12 +547,13 @@ document.addEventListener('click',async ev=>{
  if(act==='imptxt')restore($('#impTxt').value);
 });
 document.addEventListener('input',ev=>{
- const t=ev.target;if(isUp(t)&&!ev.isComposing){const u=t.value.toUpperCase();if(u!==t.value){const a=t.selectionStart,b=t.selectionEnd;t.value=u;try{t.setSelectionRange(a,b)}catch(e){}}}
- if(ev.target.id==='vin'){const p=ev.target.selectionStart;ev.target.value=ev.target.value.toUpperCase().replace(/\s/g,'');try{ev.target.setSelectionRange(p,p)}catch(e){}const v=ev.target.value;const m=vinCheck(v);const el=$('#vinMsg');el.className=m?'warn':'hint';el.textContent=v?(m||'✓ VIN tinkamas'):'';}
+
+ if(ev.target.id==='vin'){const v=ev.target.value.replace(/\s/g,'');const m=vinCheck(v);const el=$('#vinMsg');el.className=m?'warn':'hint';el.textContent=v?(m||'✓ VIN tinkamas'):'';}
  if(ev.target.id==='q'){hQuery=ev.target.value;histList()}
  const F=$('#entF');if(F&&draft?.type==='fuel'&&['liters','price','total'].includes(ev.target.name)){ev.target.dataset.touched=1}
  if(F&&ev.target.name==='odo'){const v=num(ev.target.value);const before=ents().filter(e=>e.id!==draft.id&&e.odo).reduce((m,e)=>Math.max(m,e.odo),0);$('#odoWarn').textContent=v&&v<before?`Dėmesio: didžiausia įrašyta rida ${km(before)}.`:''}
 });
+document.addEventListener('focusout',ev=>{const t=ev.target;if(isUp(t)){const u=t.value.toUpperCase();if(u!==t.value)t.value=u}});
 document.addEventListener('change',async ev=>{
  const F=$('#entF');if(F&&draft?.type==='fuel'&&['liters','price','total'].includes(ev.target.name))fuelCalc(ev.target.name);
  if(ev.target.id==='phIn'){for(const file of ev.target.files){const s=await compress(file);if(s)draft.photos.push(s)}ev.target.value='';drawPhotos()}
@@ -557,6 +561,7 @@ document.addEventListener('change',async ev=>{
 });
 document.addEventListener('submit',async ev=>{ev.preventDefault();const F=ev.target;
  if(F.id==='entF')return saveEntry();
+ F.querySelectorAll('input,textarea').forEach(el=>{if(isUp(el))el.value=el.value.toUpperCase()});
  if(F.id==='carF'){const o=Object.fromEntries(new FormData(F));const vm=vinCheck(o.vin);if(vm){toast(vm);$('#vin').focus();return}const first=F.dataset.mode==='new';const c=first?{id:uid()}:(S.cars.find(x=>x.id===F.dataset.id)||car());
   Object.assign(c,{name:o.name.trim()||'Mano automobilis',year:num(o.year),plate:o.plate.trim(),fuel:o.fuel,tank:num(o.tank),vin:o.vin.trim().toUpperCase(),startOdo:num(o.startOdo)||0});
   if(first){S.cars.push(c);S.meta.activeCar=c.id;saveMeta();
