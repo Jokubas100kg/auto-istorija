@@ -43,6 +43,8 @@ nav.bar a.plus svg{width:28px;height:28px}
 .hero{background:linear-gradient(135deg,#1d2f8a,#0f1c55);border-radius:22px;padding:20px;position:relative;overflow:hidden}
 .hero .car{font-family:"Red Hat Display";font-weight:800;font-size:28px}
 .hero .sub{color:var(--mute);font-size:14px}
+.swc{position:relative;z-index:1;border:1px solid #ffffff40;background:#ffffff14;border-radius:99px;padding:6px 12px;font-size:13px;margin:6px 0 2px;min-height:34px}
+.carrow.on{outline:2px solid var(--acc)}
 .hero .odo{font-family:"Red Hat Display";font-weight:800;font-size:46px;letter-spacing:-1px;margin-top:14px;color:var(--acc);line-height:1}
 .hero .odo small{font-size:18px;color:var(--ink);margin-left:6px}
 .hero svg.gauge{position:absolute;right:-30px;top:-20px;width:190px;opacity:.18}
@@ -240,6 +242,8 @@ function title(e){
  if(e.type==='expense')return e.title||e.category||'Išlaidos';
  return 'Ridos įrašas'}
 
+/* VIN: 17 simbolių, raidės ir skaitmenys, be I, O, Q */
+function vinCheck(v){v=(v||'').trim().toUpperCase();if(!v)return'';if(/[IOQ]/.test(v))return'VIN negali turėti raidžių I, O ir Q (gal ten 1 arba 0?)';if(/[^A-Z0-9]/.test(v))return'VIN gali turėti tik raides ir skaitmenis';if(v.length!==17)return`VIN turi būti 17 simbolių, dabar ${v.length}`;return''}
 /* ---------- UI pagalbinės ---------- */
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 function ask(text,okLabel='Taip',danger=false){return new Promise(res=>{const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box"><p>${esc(text)}</p><div class="btns"><button class="btn" data-a="0">Atšaukti</button><button class="btn ${danger?'d':'p'}" data-a="1">${esc(okLabel)}</button></div></div>`;m.onclick=(ev)=>{const a=ev.target.closest('[data-a]');if(a||ev.target===m){m.remove();res(a?.dataset.a==='1')}};document.body.appendChild(m)})}
@@ -260,17 +264,17 @@ const V={};
 
 V.setup=()=>`${header('Auto istorija')}
 <div class="hero"><svg class="gauge" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.2">${P.odo}</svg><div class="car">Sveiki!</div><div class="sub">Pirmiausia įveskite savo automobilį. Vėliau duomenis galėsite pakeisti.</div></div>
-<div style="height:14px"></div>${carForm({name:'Volvo S60',year:2004,fuel:'Benzinas'},'Pradėti')}`;
+<div style="height:14px"></div>${carForm({name:'Volvo S60',year:2004,fuel:'Benzinas'},'Pradėti','new')}`;
 
-function carForm(c,btn){return `<form class="f" id="carF">
+function carForm(c,btn,mode='edit'){return `<form class="f" id="carF" data-mode="${mode}" data-id="${esc(c.id||'')}">
 <label class="fl">Pavadinimas<input class="inp" name="name" required value="${esc(c.name)}"></label>
 <div class="g2"><label class="fl">Metai<input class="inp" name="year" inputmode="numeric" value="${esc(c.year??'')}"></label>
 <label class="fl">Valst. numeris<input class="inp" name="plate" value="${esc(c.plate??'')}"></label></div>
 <div class="g2"><label class="fl">Kuras<select class="inp" name="fuel">${FUELS.map(f=>`<option ${c.fuel===f?'selected':''}>${f}</option>`).join('')}</select></label>
 <label class="fl">Bako talpa, l<input class="inp" name="tank" inputmode="decimal" value="${esc(c.tank??'')}"></label></div>
-<label class="fl">VIN<input class="inp" name="vin" value="${esc(c.vin??'')}" autocapitalize="characters"></label>
-<label class="fl">Dabartinė rida, km<input class="inp" name="startOdo" inputmode="numeric" required value="${esc(c.startOdo??'')}"></label>
-<button class="btn p w">${esc(btn)}</button></form>`}
+<label class="fl">VIN (17 simbolių)<input class="inp" name="vin" id="vin" maxlength="17" value="${esc(c.vin??'')}" autocapitalize="characters" autocomplete="off" spellcheck="false"><span id="vinMsg" class="hint"></span></label>
+<label class="fl">${mode==='edit'?'Pradinė rida, km':'Dabartinė rida, km'}<input class="inp" name="startOdo" inputmode="numeric" required value="${esc(c.startOdo??'')}"></label>
+<button class="btn p w">${esc(btn)}</button>${mode==='edit'&&S.cars.length>1?`<button type="button" class="btn d w" data-act="cardel" data-id="${esc(c.id)}">Ištrinti automobilį</button>`:''}</form>`}
 
 V.home=()=>{const c=car();const odo=curOdo();const cons=avgCons();const now=today().slice(0,7);
  const mSpend=spend(e=>(e.date||'').startsWith(now));
@@ -279,7 +283,7 @@ V.home=()=>{const c=car();const odo=curOdo();const cons=avgCons();const now=toda
  const recent=sorted().slice(0,5);
  return `${header('Auto istorija')}
 <div class="hero"><svg class="gauge" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.2">${P.odo}</svg>
-<div class="car">${esc(c.name)}</div><div class="sub">${esc([c.year,c.plate,c.fuel].filter(Boolean).join(' · '))}</div>
+<div class="car">${esc(c.name)}</div>${S.cars.length>1?`<button class="swc" data-go="cars">Keisti automobilį ▾</button>`:''}<div class="sub">${esc([c.year,c.plate,c.fuel].filter(Boolean).join(' · '))}</div>
 <div class="odo">${Math.round(odo).toLocaleString('lt-LT')}<small>km</small></div></div>
 <div class="tiles">
 <div class="tile"><div class="v">${cons?f1(cons):'–'}</div><div class="l">l/100 km vidurkis</div></div>
@@ -411,11 +415,16 @@ ${segs.length?`<div class="bars">${segs.map(s=>`<div class="bar" style="grid-tem
 /* ----- daugiau ----- */
 V.more=()=>`${header('Daugiau')}<div class="menu">
 <button data-go="reminders">${ico('bell')}<span>Priminimai<small>Tepalai, TA, draudimas, padangos</small></span></button>
-<button data-go="car">${ico('car')}<span>Automobilis<small>${esc(car().name)}</small></span></button>
+<button data-go="cars">${ico('car')}<span>Automobiliai<small>${S.cars.length>1?S.cars.length+' automobiliai · aktyvus '+esc(car().name):esc(car().name)+' · pridėti dar vieną'}</small></span></button>
 <button data-go="backup">${ico('save')}<span>Atsarginė kopija<small>Eksportas į JSON ir CSV (Excel), importas</small></span></button>
-<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.1</small></span></button></div>
+<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.2</small></span></button></div>
 ${persist?'':'<p class="warn" style="margin-top:14px">Šioje naršyklėje duomenų išsaugoti nepavyksta – jie dings uždarius langą. Pasidarykite atsarginę kopiją.</p>'}`;
-V.car=()=>`${header('Automobilis','more')}${carForm(car(),'Išsaugoti')}`;
+V.cars=()=>{const a=car();return `${header('Automobiliai','more')}<div class="list">${S.cars.map(c=>{const n=S.entries.filter(e=>e.carId===c.id);const o=n.reduce((m,e)=>Math.max(m,e.odo||0),c.startOdo||0);
+ return `<div class="row carrow ${c.id===a.id?'on':''}"><span class="ic" style="background:${c.id===a.id?'var(--acc)':'var(--card2)'};color:${c.id===a.id?'#0b1433':'var(--ink)'}">${ico('car')}</span><button class="mid" style="all:unset;flex:1;cursor:pointer" data-act="carsel" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}</div><div class="s">${esc([c.year,c.plate].filter(Boolean).join(' · '))} · ${km(o)} · ${n.length} įr.</div></button><button class="ib" data-go="car-${esc(c.id)}" aria-label="Redaguoti">${ico('edit')}</button></div>`}).join('')}</div>
+<div style="height:14px"></div><button class="btn p w" data-go="carnew">+ Pridėti automobilį</button>
+<p class="hint">Paspausk ant automobilio, kad jį pasirinktum. Visi įrašai, statistika ir priminimai rodomi pasirinktam automobiliui.</p>`};
+V.car=(id)=>{const c=S.cars.find(x=>x.id===id)||car();return `${header('Redaguoti automobilį','cars')}${carForm(c,'Išsaugoti')}`};
+V.carnew=()=>`${header('Naujas automobilis','cars')}${carForm({fuel:'Benzinas'},'Pridėti','new')}`;
 
 let remEdit=null;
 V.reminders=()=>{const c=car();const list=S.reminders.filter(r=>r.carId===c.id).sort((a,b)=>remStatus(a).rank-remStatus(b).rank);
@@ -438,7 +447,7 @@ V.backup=()=>`${header('Atsarginė kopija','more')}
 <button data-act="impjson">${ico('back')}<span>Atkurti iš JSON failo<small>Pakeis visus dabartinius duomenis</small></span></button></div>
 <input type="file" id="impIn" accept=".json,application/json" hidden>
 <h2 class="sec">Arba įklijuokite JSON</h2><textarea class="inp" id="impTxt" placeholder="{ ... }"></textarea><div style="height:8px"></div><button class="btn w" data-act="imptxt">Atkurti iš teksto</button>`;
-V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.1 – 1 etapas.
+V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.2 – keli automobiliai.
 Įrašai, istorija, rida, kuro sąnaudos, priminimai, statistika, atsarginė kopija.
 
 Kitas etapas: kvitų skenavimas ir automatinis laukų užpildymas.
@@ -455,7 +464,9 @@ function render(){
  else if(h.startsWith('entry-')){html=V.entry(h.slice(6));nav='history';after=()=>{const e=S.entries.find(x=>x.id===h.slice(6));document.querySelectorAll('img[data-show]').forEach(im=>im.src=e.photos[+im.dataset.show])}}
  else if(h==='stats'){html=V.stats();nav='stats'}
  else if(h==='more'){html=V.more();nav='more'}
- else if(h==='car'){html=V.car();nav='more'}
+ else if(h==='cars'){html=V.cars();nav='more'}
+ else if(h==='carnew'){html=V.carnew();nav='more'}
+ else if(h==='car'||h.startsWith('car-')){html=V.car(h.slice(4));nav='more'}
  else if(h==='reminders'){html=V.reminders();nav='more'}
  else if(h==='remform'){if(!remEdit){go('reminders');return}html=V.remform();nav='more'}
  else if(h==='backup'){html=V.backup();nav='more'}
@@ -479,6 +490,12 @@ document.addEventListener('click',async ev=>{
  if(act==='addpart')$('#parts').insertAdjacentHTML('beforeend',partRow({}));
  if(act==='delpart'){const r=a.closest('.part');if($('#parts').children.length>1)r.remove();else r.querySelectorAll('input').forEach(i=>i.value='')}
  if(act==='edit'){draft=null;go('edit-'+id)}
+ if(act==='carsel'){S.meta.activeCar=id;saveMeta();hFilter='all';hQuery='';toast(car().name);go('home')}
+ if(act==='cardel'){const c=S.cars.find(x=>x.id===id);const n=S.entries.filter(e=>e.carId===id).length;
+  if(await ask(`Ištrinti „${c.name}“ ir visus jo įrašus (${n}) bei priminimus? To atšaukti nebus galima.`,'Ištrinti',true)){
+   S.entries.filter(e=>e.carId===id).forEach(e=>del('entries',e.id));S.reminders.filter(r=>r.carId===id).forEach(r=>del('reminders',r.id));
+   S.entries=S.entries.filter(e=>e.carId!==id);S.reminders=S.reminders.filter(r=>r.carId!==id);S.cars=S.cars.filter(x=>x.id!==id);del('cars',id);
+   if(S.meta.activeCar===id){S.meta.activeCar=S.cars[0].id;saveMeta()}toast('Ištrinta');go('cars')}}
  if(act==='delent'){if(await ask('Ištrinti šį įrašą? To atšaukti nebus galima.','Ištrinti',true)){S.entries=S.entries.filter(e=>e.id!==id);del('entries',id);toast('Ištrinta');go('history')}}
  if(act==='remnew'){remEdit={carId:car().id,lastOdo:Math.round(curOdo()),lastDate:today()};go('remform')}
  if(act==='remedit'){remEdit={...S.reminders.find(r=>r.id===id)};go('remform')}
@@ -491,6 +508,7 @@ document.addEventListener('click',async ev=>{
  if(act==='imptxt')restore($('#impTxt').value);
 });
 document.addEventListener('input',ev=>{
+ if(ev.target.id==='vin'){const p=ev.target.selectionStart;ev.target.value=ev.target.value.toUpperCase().replace(/\s/g,'');try{ev.target.setSelectionRange(p,p)}catch(e){}const v=ev.target.value;const m=vinCheck(v);const el=$('#vinMsg');el.className=m?'warn':'hint';el.textContent=v?(m||'✓ VIN tinkamas'):'';}
  if(ev.target.id==='q'){hQuery=ev.target.value;histList()}
  const F=$('#entF');if(F&&draft?.type==='fuel'&&['liters','price','total'].includes(ev.target.name)){ev.target.dataset.touched=1}
  if(F&&ev.target.name==='odo'){const v=num(ev.target.value);const before=ents().filter(e=>e.id!==draft.id&&e.odo).reduce((m,e)=>Math.max(m,e.odo),0);$('#odoWarn').textContent=v&&v<before?`Dėmesio: didžiausia įrašyta rida ${km(before)}.`:''}
@@ -502,13 +520,13 @@ document.addEventListener('change',async ev=>{
 });
 document.addEventListener('submit',async ev=>{ev.preventDefault();const F=ev.target;
  if(F.id==='entF')return saveEntry();
- if(F.id==='carF'){const o=Object.fromEntries(new FormData(F));const first=!S.cars.length;const c=first?{id:uid()}:car();
+ if(F.id==='carF'){const o=Object.fromEntries(new FormData(F));const vm=vinCheck(o.vin);if(vm){toast(vm);$('#vin').focus();return}const first=F.dataset.mode==='new';const c=first?{id:uid()}:(S.cars.find(x=>x.id===F.dataset.id)||car());
   Object.assign(c,{name:o.name.trim()||'Mano automobilis',year:num(o.year),plate:o.plate.trim(),fuel:o.fuel,tank:num(o.tank),vin:o.vin.trim().toUpperCase(),startOdo:num(o.startOdo)||0});
   if(first){S.cars.push(c);S.meta.activeCar=c.id;saveMeta();
    const o0=c.startOdo,d0=today();
    [['Tepalų ir filtro keitimas',15000,12],['Techninė apžiūra',null,24],['Draudimas (TPVCA)',null,12],['Padangų keitimas (sezoninis)',null,6],['Pavarų dėžės alyva',60000,null]].forEach(([t,k,m])=>{const r={id:uid(),carId:c.id,title:t,everyKm:k,everyMonths:m,lastOdo:o0,lastDate:d0};S.reminders.push(r);put('reminders',r)});
    const e={id:uid(),carId:c.id,type:'odo',date:d0,odo:o0,note:'Pradinė rida',photos:[],created:Date.now()};S.entries.push(e);put('entries',e)}
-  put('cars',c);toast(first?'Automobilis pridėtas':'Išsaugota');go('home');return}
+  put('cars',c);toast(first?'Automobilis pridėtas':'Išsaugota');go(first?'home':(S.cars.length>1?'cars':'home'));return}
  if(F.id==='remF'){const o=Object.fromEntries(new FormData(F));const r=remEdit;Object.assign(r,{title:o.title.trim(),everyKm:num(o.everyKm),everyMonths:num(o.everyMonths),lastOdo:num(o.lastOdo),lastDate:o.lastDate||null});
   if(!r.everyKm&&!r.everyMonths){toast('Nurodykite km arba mėnesius');return}
   if(!r.id){r.id=uid();S.reminders.push(r)}else{const i=S.reminders.findIndex(x=>x.id===r.id);S.reminders[i]=r}put('reminders',r);remEdit=null;toast('Išsaugota');go('reminders')}
