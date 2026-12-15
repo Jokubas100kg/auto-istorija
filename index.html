@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Auto istorija</title>
 <meta name="claude:search" content="Mobili programėlė automobilio istorijai vesti: kuro pylimai, remontai, įvykiai, išlaidos ir rida vienoje laiko juostoje. Skaičiuoja vidutines kuro sąnaudas, išlaidas per mėnesį ir kainą už kilometrą, rodo serviso priminimus. Tamsiai mėlynas, telefonui pritaikytas dizainas, panašus į automobilio žurnalą ar serviso knygelę.">
-<meta name="theme-color" content="#0b1433">
+<meta name="theme-color" content="#111318">
+<meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -24,7 +25,7 @@ h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;marg
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 a,button,input,select,textarea,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-button:active,.row:active,nav.bar a:active{transform:scale(.97);opacity:.85}
+button:active,nav.bar a:active{opacity:.6}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 body{-webkit-font-smoothing:antialiased}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -55,7 +56,7 @@ nav.bar a.plus svg{width:28px;height:28px}
 <div id="app"><p style="padding:40px 0;color:#9aa6d6">Kraunama…</p></div>
 
 <style>
-.hero{background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 62%,#000));color:var(--onacc);border-radius:22px;padding:20px;position:relative;overflow:hidden}
+.hero{background:var(--acc);background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 62%,#000));color:var(--onacc);border-radius:22px;padding:20px;position:relative;overflow:hidden}
 .hero .car{font-family:"Red Hat Display";font-weight:800;font-size:28px}
 .hero .sub{opacity:.8;font-size:14px}
 .hero .vin{position:relative;z-index:1;font-size:13px;opacity:.75;letter-spacing:.5px;margin-top:2px;user-select:all}
@@ -114,7 +115,7 @@ textarea.inp{min-height:80px;resize:vertical}
 .btn.w{width:100%}
 .btns{display:flex;gap:10px;flex-wrap:wrap}
 .btns .btn{flex:1}
-.scan{display:flex;align-items:center;gap:12px;border:1px dashed var(--acc);border-radius:14px;padding:12px;background:color-mix(in srgb,var(--acc) 8%,transparent);color:var(--acc);width:100%;text-align:left}
+.scan{display:flex;align-items:center;gap:12px;border:1px dashed var(--acc);border-radius:14px;padding:12px;background:var(--card);color:var(--acc);width:100%;text-align:left}
 .scan svg{width:28px;height:28px;flex:none}
 .scan small{display:block;color:var(--mute)}
 .part{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(0,1fr) 40px;gap:6px;align-items:center}
@@ -447,7 +448,7 @@ V.more=()=>`${header('Daugiau')}<div class="menu">
 <button data-go="cars">${ico('car')}<span>Automobiliai<small>${S.cars.length>1?S.cars.length+' automobiliai · aktyvus '+esc(car().name):esc(car().name)+' · pridėti dar vieną'}</small></span></button>
 <button data-go="look">${ico('palette')}<span>Išvaizda<small>Šviesus / tamsus režimas, spalva</small></span></button>
 <button data-go="backup">${ico('save')}<span>Atsarginė kopija<small>Eksportas į JSON ir CSV (Excel), importas</small></span></button>
-<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.4.1</small></span></button></div>
+<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.4.2</small></span></button></div>
 ${persist?'':'<p class="warn" style="margin-top:14px">Šioje naršyklėje duomenų išsaugoti nepavyksta – jie dings uždarius langą. Pasidarykite atsarginę kopiją.</p>'}`;
 V.cars=()=>{const a=car();return `${header('Automobiliai','more')}<div class="list">${S.cars.map(c=>{const n=S.entries.filter(e=>e.carId===c.id);const o=n.reduce((m,e)=>Math.max(m,e.odo||0),c.startOdo||0);
  return `<div class="row carrow ${c.id===a.id?'on':''}"><span class="ic" style="background:${c.id===a.id?'var(--acc)':'var(--card2)'};color:${c.id===a.id?'var(--onacc)':'var(--ink)'}">${ico('car')}</span><button class="mid" style="all:unset;flex:1;cursor:pointer" data-act="carsel" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}</div><div class="s">${esc([c.year,c.plate].filter(Boolean).join(' · '))} · ${km(o)} · ${n.length} įr.</div>${c.vin?`<div class="s">VIN ${esc(c.vin)}</div>`:''}</button><button class="ib" data-go="car-${esc(c.id)}" aria-label="Redaguoti">${ico('edit')}</button></div>`}).join('')}</div>
@@ -482,7 +483,7 @@ V.look=()=>{const t=document.documentElement.dataset.theme||'auto',a=document.do
 <p class="hint">Automatinis seka telefono nustatymą: dieną šviesus, naktį tamsus.</p>
 <h2 class="sec">Spalva</h2><div class="sw">${ACCENTS.map(([k,l,c])=>`<button class="${a===k?'on':''}" style="background:${c}" data-act="setaccent" data-id="${k}" aria-label="${l}" title="${l}"></button>`).join('')}</div>
 <div style="height:18px"></div><div class="hero"><div class="car">Peržiūra</div><div class="sub">Taip atrodys pradžios ekranas</div><div class="odo">123 456<small>km</small></div></div>`};
-V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.4.1 – greitesnis veikimas.
+V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.4.2
 Įrašai, istorija, rida, kuro sąnaudos, priminimai, statistika, atsarginė kopija.
 
 Kitas etapas: kvitų skenavimas ir automatinis laukų užpildymas.
