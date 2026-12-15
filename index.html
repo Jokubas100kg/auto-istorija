@@ -34,23 +34,23 @@ body{-webkit-font-smoothing:antialiased}
 <body>
 <style>
 #app{max-width:640px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
-header.top{display:flex;align-items:center;gap:10px;padding:18px 0 12px;position:sticky;top:0;background:var(--bg);z-index:5}
+header.top{display:flex;align-items:center;gap:10px;padding:18px 0 12px}
 header.top{padding-top:max(18px,env(safe-area-inset-top))}
 header.top h1{font-size:24px;font-weight:800;flex:1}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card2);border-radius:14px;padding:4px;gap:4px}
 .seg button{border:0;background:transparent;border-radius:10px;min-height:44px;font-weight:500}
-.seg button.on{background:var(--card);box-shadow:0 1px 3px var(--shadow);font-weight:700}
+.seg button.on{background:var(--card);font-weight:700}
 .sw{display:flex;gap:12px;flex-wrap:wrap}
 .sw button{width:48px;height:48px;border-radius:50%;border:3px solid transparent;outline:2px solid transparent}
 .sw button.on{border-color:var(--bg);outline-color:var(--ink)}
 .ib{width:44px;height:44px;border-radius:12px;border:0;background:var(--card);display:grid;place-items:center}
 .ib svg{width:22px;height:22px}
-nav.bar{position:fixed;left:0;right:0;bottom:0;background:var(--nav);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav.bar{transform:translateZ(0);position:fixed;left:0;right:0;bottom:0;background:var(--nav);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:10}
 nav.bar .in{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;max-width:640px}
 nav.bar a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;color:var(--mute);text-decoration:none;font-size:12px}
 nav.bar a.on{color:var(--acc)}
 nav.bar svg{width:24px;height:24px}
-nav.bar a.plus span.c{width:52px;height:52px;margin-top:-22px;border-radius:50%;background:var(--acc);color:var(--onacc);display:grid;place-items:center;box-shadow:0 6px 18px var(--shadow)}
+nav.bar a.plus span.c{width:52px;height:52px;margin-top:-22px;border-radius:50%;background:var(--acc);color:var(--onacc);display:grid;place-items:center;border:4px solid var(--bg)}
 nav.bar a.plus svg{width:28px;height:28px}
 </style>
 <div id="app"><p style="padding:40px 0;color:#9aa6d6">Kraunama…</p></div>
@@ -66,16 +66,16 @@ nav.bar a.plus svg{width:28px;height:28px}
 .hero .odo small{font-size:18px;opacity:.8;margin-left:6px}
 .hero svg.gauge{position:absolute;right:-30px;top:-20px;width:190px;opacity:.18}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
-.tile{background:var(--card);border-radius:16px;padding:14px;box-shadow:0 1px 0 var(--line)}
+.tile{background:var(--card);border-radius:16px;padding:14px;border:1px solid var(--line)}
 .tile .v{font-family:"Red Hat Display";font-weight:800;font-size:24px;line-height:1.1}
 .tile .l{color:var(--mute);font-size:13px}
 .quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 18px}
-.quick button{border:0;background:var(--card);box-shadow:0 1px 0 var(--line);border-radius:14px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px;min-height:72px}
+.quick button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px;min-height:72px}
 .quick svg{width:24px;height:24px;color:var(--acc)}
 h2.sec{font-size:18px;margin:22px 0 10px;display:flex;justify-content:space-between;align-items:baseline}
 h2.sec a{font:500 14px "Red Hat Text";color:var(--acc);text-decoration:none}
 .list{display:flex;flex-direction:column;gap:8px}
-.row{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:12px;border:0;box-shadow:0 1px 0 var(--line);text-align:left;width:100%}
+.row{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:12px;border:1px solid var(--line);contain:content;text-align:left;width:100%}
 .row .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none;color:#fff}
 .row .ic svg{width:22px;height:22px}
 .row .mid{flex:1}
@@ -278,7 +278,10 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ap
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 function ask(text,okLabel='Taip',danger=false){return new Promise(res=>{const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box"><p>${esc(text)}</p><div class="btns"><button class="btn" data-a="0">Atšaukti</button><button class="btn ${danger?'d':'p'}" data-a="1">${esc(okLabel)}</button></div></div>`;m.onclick=(ev)=>{const a=ev.target.closest('[data-a]');if(a||ev.target===m){m.remove();res(a?.dataset.a==='1')}};document.body.appendChild(m)})}
 function showImg(src){const m=document.createElement('div');m.className='modal img';m.innerHTML=`<div class="box"><img alt="Nuotrauka"></div>`;$('img',m).src=src;m.onclick=()=>m.remove();document.body.appendChild(m)}
-function go(h){if(location.hash==='#'+h)render();else location.hash=h}
+let lastH=null;
+function go(h,replace){if(location.hash==='#'+h){render();return}
+ if(replace)history.replaceState(null,'','#'+h);else history.pushState(null,'','#'+h);render()}
+const TABS=['home','history','add','stats','more'];
 function header(t,back){return `<header class="top">${back?`<button class="ib" data-go="${back}" aria-label="Atgal">${ico('back')}</button>`:''}<h1>${esc(t)}</h1>${back?'':`<button class="ib" data-act="themetoggle" aria-label="${isDark()?'Šviesus režimas':'Tamsus režimas'}">${ico(isDark()?'sun':'moon')}</button>`}</header>`}
 function rowHTML(e){const t=TYPES[e.type];const sub=[fd(e.date),e.odo?km(e.odo):null].filter(Boolean).join(' · ');
  return `<button class="row" data-go="entry-${e.id}"><span class="ic" style="background:${t.color}">${ico(e.type)}</span><span class="mid"><div class="t">${esc(title(e))}</div><div class="s">${esc(t.lt)} · ${esc(sub)}</div></span><span class="amt">${e.total?eur(e.total):''}${e.type==='fuel'&&e.price?`<small>${f1(e.price,3)} €/l</small>`:''}${e.photos?.length?`<small>${e.photos.length} nuotr.</small>`:''}</span></button>`}
@@ -448,7 +451,7 @@ V.more=()=>`${header('Daugiau')}<div class="menu">
 <button data-go="cars">${ico('car')}<span>Automobiliai<small>${S.cars.length>1?S.cars.length+' automobiliai · aktyvus '+esc(car().name):esc(car().name)+' · pridėti dar vieną'}</small></span></button>
 <button data-go="look">${ico('palette')}<span>Išvaizda<small>Šviesus / tamsus režimas, spalva</small></span></button>
 <button data-go="backup">${ico('save')}<span>Atsarginė kopija<small>Eksportas į JSON ir CSV (Excel), importas</small></span></button>
-<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.4.2</small></span></button></div>
+<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.4.3</small></span></button></div>
 ${persist?'':'<p class="warn" style="margin-top:14px">Šioje naršyklėje duomenų išsaugoti nepavyksta – jie dings uždarius langą. Pasidarykite atsarginę kopiją.</p>'}`;
 V.cars=()=>{const a=car();return `${header('Automobiliai','more')}<div class="list">${S.cars.map(c=>{const n=S.entries.filter(e=>e.carId===c.id);const o=n.reduce((m,e)=>Math.max(m,e.odo||0),c.startOdo||0);
  return `<div class="row carrow ${c.id===a.id?'on':''}"><span class="ic" style="background:${c.id===a.id?'var(--acc)':'var(--card2)'};color:${c.id===a.id?'var(--onacc)':'var(--ink)'}">${ico('car')}</span><button class="mid" style="all:unset;flex:1;cursor:pointer" data-act="carsel" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}</div><div class="s">${esc([c.year,c.plate].filter(Boolean).join(' · '))} · ${km(o)} · ${n.length} įr.</div>${c.vin?`<div class="s">VIN ${esc(c.vin)}</div>`:''}</button><button class="ib" data-go="car-${esc(c.id)}" aria-label="Redaguoti">${ico('edit')}</button></div>`}).join('')}</div>
@@ -483,7 +486,7 @@ V.look=()=>{const t=document.documentElement.dataset.theme||'auto',a=document.do
 <p class="hint">Automatinis seka telefono nustatymą: dieną šviesus, naktį tamsus.</p>
 <h2 class="sec">Spalva</h2><div class="sw">${ACCENTS.map(([k,l,c])=>`<button class="${a===k?'on':''}" style="background:${c}" data-act="setaccent" data-id="${k}" aria-label="${l}" title="${l}"></button>`).join('')}</div>
 <div style="height:18px"></div><div class="hero"><div class="car">Peržiūra</div><div class="sub">Taip atrodys pradžios ekranas</div><div class="odo">123 456<small>km</small></div></div>`};
-V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.4.2
+V.about=()=>`${header('Apie','more')}<div class="note">Auto istorija v0.4.3
 Įrašai, istorija, rida, kuro sąnaudos, priminimai, statistika, atsarginė kopija.
 
 Kitas etapas: kvitų skenavimas ir automatinis laukų užpildymas.
@@ -492,7 +495,7 @@ Programėlę į telefoną galite įsidiegti per naršyklės meniu „Įdiegti pr
 
 /* ---------- maršrutizavimas ---------- */
 function render(){
- const h=(location.hash||'#home').slice(1);let html,nav='home',after=null;
+ const h=(location.hash||'#home').slice(1);lastH=h;let html,nav='home',after=null;
  if(!S.cars.length){html=V.setup();nav=''}
  else if(h==='history'){html=V.history();nav='history';after=histList}
  else if(h==='add'||h.startsWith('add-')){const t=h.split('-')[1]||(draft?.type)||'fuel';if(!draft||draft.id||(h.startsWith('add-')&&draft.type!==t))draft=newDraft(TYPES[t]?t:'fuel');html=V.form();nav='add';after=drawPhotos}
@@ -510,8 +513,11 @@ function render(){
  else if(h==='about'){html=V.about();nav='more'}
  else{html=V.home()}
  if(!h.startsWith('add')&&!h.startsWith('edit-'))draft=null;
- $('#app').innerHTML=html;upAll();drawNav(nav);if(!S.cars.length)$('#nav').innerHTML='';after&&after();window.scrollTo(0,0)}
-window.addEventListener('hashchange',render);
+ $('#app').innerHTML=html;upAll();drawNav(nav);if(!S.cars.length)$('#nav').innerHTML='';after&&after();if(window.scrollY)window.scrollTo(0,0)}
+window.addEventListener('popstate',render);window.addEventListener('hashchange',()=>{if(location.hash.slice(1)!==lastH)render()});
+document.addEventListener('pointerdown',ev=>{const a=ev.target.closest('nav.bar a');if(!a||ev.button)return;ev.preventDefault();const h=a.getAttribute('href').slice(1);
+ if(draft&&$('#entF'))readForm();const cur=(location.hash||'#home').slice(1);go(h,TABS.includes(cur)&&h!=='add')});
+document.addEventListener('click',ev=>{if(ev.target.closest('nav.bar a'))ev.preventDefault()},true);
 
 /* ---------- įvykiai ---------- */
 document.addEventListener('click',async ev=>{
