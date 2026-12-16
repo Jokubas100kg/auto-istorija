@@ -275,7 +275,7 @@ function upAll(){document.querySelectorAll('input,textarea').forEach(el=>{if(isU
 /* ---------- diagnostika ---------- */
 const DG={on:false,down:0,click:0,render:0,ms:0,media:0};try{DG.on=localStorage.getItem('ai-diag')==='1'}catch(e){}
 function dgDraw(){let b=$('#dg');if(!DG.on){b&&b.remove();return}if(!b){b=document.createElement('div');b.id='dg';b.style.cssText='position:fixed;top:4px;right:4px;z-index:99;background:#000c;color:#0f0;font:11px/1.3 monospace;padding:6px 8px;border-radius:8px;pointer-events:none;white-space:pre';document.body.appendChild(b)}
- b.textContent=`v0.5 ${matchMedia('(display-mode: standalone)').matches?'PROGRAMA':'NARŠYKLĖ'} sw:${navigator.serviceWorker&&navigator.serviceWorker.controller?'taip':'ne'}
+ b.textContent=`v0.5.1 ${matchMedia('(display-mode: standalone)').matches?'PROGRAMA':'NARŠYKLĖ'} sw:${navigator.serviceWorker&&navigator.serviceWorker.controller?'taip':'ne'}
 liesta:${DG.down} click:${DG.click} render:${DG.render} (${DG.ms|0}ms) tema:${DG.media}
 ${(location.hash||'#home')}`}
 document.addEventListener('pointerdown',()=>{DG.down++;dgDraw()},true);document.addEventListener('click',()=>{DG.click++;dgDraw()},true);
@@ -286,7 +286,11 @@ const aiModel=()=>{try{return localStorage.getItem('ai-model')||AI_MODELS[0][0]}
 const AI_PROMPT=`You read a photo of a Lithuanian receipt or invoice related to a car (fuel station receipt, car service/repair invoice, parts store, car wash, parking, toll, insurance, technical inspection). Lithuanian words: "Kiekis"=quantity, "Kaina"=price, "Suma"/"Mokėti"/"Iš viso"=total, "PVM"=VAT, "Data"=date, "Rida"=mileage, "Darbas"/"Paslauga"=labour.
 Return ONLY one JSON object, no other text:
 {"type":"fuel|service|expense|incident","date":"YYYY-MM-DD or null","station":"fuel station brand and town or null","shop":"service/shop name or null","liters":number|null,"price":number per litre|null,"total":number total paid incl. VAT|null,"title":"short Lithuanian description of what was done or bought, max 6 words","category":"Plovimas|Padangos|Parkavimas|Kelių mokestis|Priedai|Kita"|null,"kind":"Techninė apžiūra|Draudimas|Gedimas|Kita"|null,"parts":[{"name":"","code":"","price":number|null}],"labor":number|null,"odo":number|null,"fuelType":"string or null"}
-Rules: fuel receipts -> type "fuel" (liters, price, total). Service/repair or car parts -> "service" (parts with prices incl. VAT, labor, odo if mileage is printed). Car wash, parking, tolls, accessories -> "expense". Technical inspection or insurance -> "incident" with kind. Numbers use dot as decimal separator. If the receipt also has non-car items, use only car-related ones for title but keep the real total. If the image is not a receipt, return {"error":"not a receipt"}.`;
+Rules: fuel receipts -> type "fuel". Be very careful not to mix these up:
+ - "liters" = QUANTITY of fuel, the number next to "L", "l", "ltr" or "Kiekis" (usually 5-90).
+ - "price" = PRICE OF ONE LITRE, the number next to "EUR/L", "€/l", "Eur/ltr" or "Kaina" (usually 0.5-2.5).
+ - Typical line format: "42,15 L x 1,549 EUR/L" -> liters 42.15, price 1.549.
+ - Check: liters * price must be close to total. Service/repair or car parts -> "service" (parts with prices incl. VAT, labor, odo if mileage is printed). Car wash, parking, tolls, accessories -> "expense". Technical inspection or insurance -> "incident" with kind. Numbers use dot as decimal separator. If the receipt also has non-car items, use only car-related ones for title but keep the real total. If the image is not a receipt, return {"error":"not a receipt"}.`;
 async function aiScan(dataUrl){
  const key=aiKey();if(!key)throw new Error('NOKEY');
  if(!navigator.onLine)throw new Error('OFFLINE');
@@ -303,6 +307,15 @@ async function aiScan(dataUrl){
  const o=JSON.parse(m[0]);if(o.error)throw new Error('Nuotraukoje nepavyko rasti čekio.');
  try{const u=j.usage||{};const c=+(localStorage.getItem('ai-count')||0)+1;localStorage.setItem('ai-count',c);localStorage.setItem('ai-tokens',+(localStorage.getItem('ai-tokens')||0)+(u.input_tokens||0)+(u.output_tokens||0))}catch(e){}
  return o}
+/* Apsauga: litrai ir kaina už litrą neturi susimaišyti */
+function fixFuel(d,T){let L=d.liters,P=d.price;
+ if(T&&P&&L&&Math.abs(P-T)<0.01){P=T/L}                     // į kainą įrašyta suma
+ else if(T&&L&&P&&Math.abs(L-T)<0.01){L=T/P}                // į litrus įrašyta suma
+ if(L&&P&&P>L&&P>3.5){[L,P]=[P,L]}                          // sukeista vietomis
+ if(T&&L&&(!P||P>3.5||P<0.2))P=T/L;                         // neįtikėtina kaina
+ if(T&&P&&(!L||L<0.5))L=T/P;
+ if(L&&P&&T&&Math.abs(L*P-T)>Math.max(0.5,T*0.03)&&L>3.5&&P<3.5){/* nesutampa – pasitikim suma ir litrais */P=T/L}
+ d.liters=L?+L.toFixed(2):L;d.price=P?+P.toFixed(3):P}
 function busy(on,text){let b=$('#busy');if(!on){b&&b.remove();return}if(!b){b=document.createElement('div');b.id='busy';b.className='busy';document.body.appendChild(b)}b.innerHTML=`<div><div class="sp"></div>${esc(text)}</div>`}
 async function runScan(dataUrl,addPhoto){
  readForm();if(addPhoto)draft.photos.push(dataUrl);
@@ -312,7 +325,7 @@ async function runScan(dataUrl,addPhoto){
   if(o.date&&/^\d{4}-\d{2}-\d{2}$/.test(o.date))d.date=o.date;
   if(N(o.odo)&&!d.odo)d.odo=Math.round(N(o.odo));
   if(N(o.total)!=null)d.total=N(o.total);
-  if(T==='fuel'){d.liters=N(o.liters);d.price=N(o.price);if(o.station)d.station=U(o.station);if(d.liters&&d.total&&!d.price)d.price=+(d.total/d.liters).toFixed(3);if(d.liters&&d.price&&!d.total)d.total=+(d.liters*d.price).toFixed(2);d.full=true}
+  if(T==='fuel'){d.liters=N(o.liters);d.price=N(o.price);fixFuel(d,N(o.total));if(o.station)d.station=U(o.station);if(d.liters&&d.total&&!d.price)d.price=+(d.total/d.liters).toFixed(3);if(d.liters&&d.price&&!d.total)d.total=+(d.liters*d.price).toFixed(2);d.full=true}
   if(T==='service'){if(o.title)d.title=U(o.title);if(o.shop)d.shop=U(o.shop);d.parts=(o.parts||[]).filter(p=>p&&(p.name||p.price)).map(p=>({name:U(p.name||''),code:U(p.code||''),price:N(p.price)}));d.labor=N(o.labor)}
   if(T==='expense'){if(o.title)d.title=U(o.title);if(o.category&&EXP_CATS.includes(o.category))d.category=o.category}
   if(T==='incident'){if(o.title)d.title=U(o.title);if(o.kind&&INC_KINDS.includes(o.kind))d.kind=o.kind}
@@ -508,7 +521,7 @@ V.more=()=>`${header('Daugiau')}<div class="menu">
 <button data-go="ai">${ico('cam')}<span>AI skenavimas<small>${aiKey()?'Įjungta · '+esc((AI_MODELS.find(m=>m[0]===aiModel())||[,''])[1].split(' –')[0]):'API raktas neįvestas'}</small></span></button>
 <button data-go="look">${ico('palette')}<span>Išvaizda<small>Šviesus / tamsus režimas, spalva</small></span></button>
 <button data-go="backup">${ico('save')}<span>Atsarginė kopija<small>Eksportas į JSON ir CSV (Excel), importas</small></span></button>
-<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.5</small></span></button></div>
+<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.5.1</small></span></button></div>
 ${persist?'':'<p class="warn" style="margin-top:14px">Šioje naršyklėje duomenų išsaugoti nepavyksta – jie dings uždarius langą. Pasidarykite atsarginę kopiją.</p>'}`;
 V.cars=()=>{const a=car();return `${header('Automobiliai','more')}<div class="list">${S.cars.map(c=>{const n=S.entries.filter(e=>e.carId===c.id);const o=n.reduce((m,e)=>Math.max(m,e.odo||0),c.startOdo||0);
  return `<div class="row carrow ${c.id===a.id?'on':''}"><span class="ic" style="background:${c.id===a.id?'var(--acc)':'var(--card2)'};color:${c.id===a.id?'var(--onacc)':'var(--ink)'}">${ico('car')}</span><button class="mid" style="all:unset;flex:1;cursor:pointer" data-act="carsel" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}</div><div class="s">${esc([c.year,c.plate].filter(Boolean).join(' · '))} · ${km(o)} · ${n.length} įr.</div>${c.vin?`<div class="s">VIN ${esc(c.vin)}</div>`:''}</button><button class="ib" data-go="car-${esc(c.id)}" aria-label="Redaguoti">${ico('edit')}</button></div>`}).join('')}</div>
@@ -552,7 +565,7 @@ V.ai=()=>{const k=aiKey();let cnt=0,tok=0;try{cnt=+(localStorage.getItem('ai-cou
 <p class="hint">Raktas saugomas tik šiame telefone. Jis neįtraukiamas į atsargines kopijas ir niekur kitur nesiunčiamas, tik tiesiai į Anthropic, kai skenuoji čekį.</p>
 <p class="hint">Raktą susikursi console.anthropic.com → API Keys → Create Key.</p>
 ${cnt?`<div class="kv"><div><span>Nuskaityta čekių</span><span>${cnt}</span></div><div><span>Panaudota žetonų</span><span>${tok.toLocaleString('lt-LT')}</span></div></div>`:''}`};
-V.about=()=>`${header('Apie','more')}<button class="btn w" data-act="diag">${DG.on?'Išjungti diagnostiką':'Įjungti diagnostiką'}</button><div style="height:10px"></div><div class="note">Auto istorija v0.5 – kvitų skenavimas su AI.
+V.about=()=>`${header('Apie','more')}<button class="btn w" data-act="diag">${DG.on?'Išjungti diagnostiką':'Įjungti diagnostiką'}</button><div style="height:10px"></div><div class="note">Auto istorija v0.5.1 – kvitų skenavimas su AI.
 Įrašai, istorija, rida, kuro sąnaudos, priminimai, statistika, atsarginė kopija.
 
 Kitas etapas: kvitų skenavimas ir automatinis laukų užpildymas.
