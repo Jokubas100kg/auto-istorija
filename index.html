@@ -187,6 +187,7 @@ const P={
  save:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
  moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
  palette:'<path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-.9-.6-1.2-.6-2 0-.8.7-1.5 1.5-1.5H17a4 4 0 0 0 4-4c0-5-4-9-9-9z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/>'
@@ -275,7 +276,7 @@ function upAll(){document.querySelectorAll('input,textarea').forEach(el=>{if(isU
 /* ---------- diagnostika ---------- */
 const DG={on:false,down:0,click:0,render:0,ms:0,media:0};try{DG.on=localStorage.getItem('ai-diag')==='1'}catch(e){}
 function dgDraw(){let b=$('#dg');if(!DG.on){b&&b.remove();return}if(!b){b=document.createElement('div');b.id='dg';b.style.cssText='position:fixed;top:4px;right:4px;z-index:99;background:#000c;color:#0f0;font:11px/1.3 monospace;padding:6px 8px;border-radius:8px;pointer-events:none;white-space:pre';document.body.appendChild(b)}
- b.textContent=`v0.5.1 ${matchMedia('(display-mode: standalone)').matches?'PROGRAMA':'NARŠYKLĖ'} sw:${navigator.serviceWorker&&navigator.serviceWorker.controller?'taip':'ne'}
+ b.textContent=`v0.6 ${matchMedia('(display-mode: standalone)').matches?'PROGRAMA':'NARŠYKLĖ'} sw:${navigator.serviceWorker&&navigator.serviceWorker.controller?'taip':'ne'}
 liesta:${DG.down} click:${DG.click} render:${DG.render} (${DG.ms|0}ms) tema:${DG.media}
 ${(location.hash||'#home')}`}
 document.addEventListener('pointerdown',()=>{DG.down++;dgDraw()},true);document.addEventListener('click',()=>{DG.click++;dgDraw()},true);
@@ -334,6 +335,32 @@ async function runScan(dataUrl,addPhoto){
  }catch(e){busy(false);$('#app').innerHTML=V.form();upAll();drawPhotos();
   const msg=e.message==='OFFLINE'?'Nėra interneto. Nuotrauka pridėta – nuskaityk vėliau mygtuku „Nuskaityti jau pridėtą nuotrauką“.':e.message==='NOKEY'?'Įvesk API raktą: Daugiau → AI skenavimas':e.message;
   await ask(msg,'Gerai')}}
+/* ---------- priminimų datos, kalendorius, pranešimai ---------- */
+const ymd=(d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function kmPerDay(){const e=ents().filter(x=>x.odo&&x.date).sort((a,b)=>a.date.localeCompare(b.date));if(e.length<2)return null;
+ const last=e[e.length-1];const from=e.find(x=>daysBetween(pd(x.date),pd(last.date))<=365)||e[0];const days=daysBetween(pd(from.date),pd(last.date));
+ return days>=14&&last.odo>from.odo?(last.odo-from.odo)/days:null}
+function remDueDate(r){const st=remStatus(r);let ds=[];
+ if(st.daysLeft!=null)ds.push(daysBetween(pd(today()),addMonths(r.lastDate,r.everyMonths)));
+ if(st.kmLeft!=null){const k=kmPerDay();if(k)ds.push(Math.round(st.kmLeft/k))}
+ if(!ds.length)return null;const d=pd(today());d.setDate(d.getDate()+Math.min(...ds));return d}
+function calLinks(r){const d=remDueDate(r);if(!d)return null;const c=car();const t=`${r.title} – ${c.name}`;
+ const st=remStatus(r);const det=`Auto istorija: ${st.text}. ${r.everyKm?'Kas '+km(r.everyKm)+'. ':''}${r.everyMonths?'Kas '+r.everyMonths+' mėn.':''}`;
+ const d1=new Date(d);d1.setDate(d1.getDate()+1);const f=x=>ymd(x).replace(/-/g,'');
+ const g=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(t)}&dates=${f(d)}/${f(d1)}&details=${encodeURIComponent(det)}`;
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Auto istorija//LT','BEGIN:VEVENT',`UID:${r.id}@autoistorija`,`DTSTAMP:${f(new Date())}T000000Z`,`DTSTART;VALUE=DATE:${f(d)}`,`DTEND;VALUE=DATE:${f(d1)}`,`SUMMARY:${t.replace(/[,;]/g,' ')}`,`DESCRIPTION:${det.replace(/[,;]/g,' ')}`,
+  'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Priminimas','TRIGGER:-P7D','END:VALARM','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Priminimas','TRIGGER:-PT15H','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+ return{d,g,ics,t}}
+async function swReg(){try{return navigator.serviceWorker&&await navigator.serviceWorker.getRegistration()}catch(e){return null}}
+function dueList(){const out=[];S.cars.forEach(c=>{const prev=S.meta.activeCar;S.meta.activeCar=c.id;S.reminders.filter(r=>r.carId===c.id).forEach(r=>{const st=remStatus(r);if(st.over||st.due)out.push({r,c,st})});S.meta.activeCar=prev});return out}
+async function checkNotify(force){const list=dueList();
+ try{if(navigator.setAppBadge){list.length?navigator.setAppBadge(list.length):navigator.clearAppBadge()}}catch(e){}
+ if(!('Notification' in window)||Notification.permission!=='granted')return 0;const reg=await swReg();if(!reg)return 0;let n=0;
+ for(const {r,c,st} of list){const k='ai-ntf-'+r.id;let last='';try{last=localStorage.getItem(k)||''}catch(e){}
+  if(!force&&last===today())continue;
+  try{await reg.showNotification(`${st.over?'Vėluoja':'Artėja'}: ${r.title}`,{body:`${c.name} · ${st.text}`,tag:'rem-'+r.id,icon:'icon-192.png',badge:'icon-192.png',data:{url:'./#reminders'}});n++;localStorage.setItem(k,today())}catch(e){}}
+ return n}
+async function regPeriodic(){try{const reg=await swReg();if(reg&&reg.periodicSync){const p=await navigator.permissions.query({name:'periodic-background-sync'});if(p.state==='granted')await reg.periodicSync.register('priminimai',{minInterval:12*3600*1000});return p.state}}catch(e){}return 'nepalaikoma'}
 /* ---------- tema ---------- */
 const ACCENTS=[['blue','Mėlyna','#2f6fed'],['red','Raudona','#e5484d'],['green','Žalia','#139e7a'],['orange','Oranžinė','#f08c1a'],['violet','Violetinė','#7c5cf0']];
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)};
@@ -341,7 +368,7 @@ function applyTheme(t,a){const d=document.documentElement;if(t)d.dataset.theme=t
  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(d).getPropertyValue('--bg').trim()||'#111318'}
 let mq=null;try{mq=matchMedia('(prefers-color-scheme: dark)');mq.addEventListener('change',()=>{DG.media++;applyTheme();if(document.documentElement.dataset.theme==='auto')render()})}catch(e){}
 /* ---------- UI pagalbinės ---------- */
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
+function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 function ask(text,okLabel='Taip',danger=false){return new Promise(res=>{const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box"><p>${esc(text)}</p><div class="btns"><button class="btn" data-a="0">Atšaukti</button><button class="btn ${danger?'d':'p'}" data-a="1">${esc(okLabel)}</button></div></div>`;m.onclick=(ev)=>{const a=ev.target.closest('[data-a]');if(a||ev.target===m){m.remove();res(a?.dataset.a==='1')}};document.body.appendChild(m)})}
 function showImg(src){const m=document.createElement('div');m.className='modal img';m.innerHTML=`<div class="box"><img alt="Nuotrauka"></div>`;$('img',m).src=src;m.onclick=()=>m.remove();document.body.appendChild(m)}
 let lastH=null;
@@ -518,10 +545,11 @@ ${segs.length?`<div class="bars">${segs.map(s=>`<div class="bar" style="grid-tem
 V.more=()=>`${header('Daugiau')}<div class="menu">
 <button data-go="reminders">${ico('bell')}<span>Priminimai<small>Tepalai, TA, draudimas, padangos</small></span></button>
 <button data-go="cars">${ico('car')}<span>Automobiliai<small>${S.cars.length>1?S.cars.length+' automobiliai · aktyvus '+esc(car().name):esc(car().name)+' · pridėti dar vieną'}</small></span></button>
+<button data-go="notif">${ico('bell')}<span>Pranešimai<small>${'Notification' in window&&Notification.permission==='granted'?'Įjungti':'Išjungti'}</small></span></button>
 <button data-go="ai">${ico('cam')}<span>AI skenavimas<small>${aiKey()?'Įjungta · '+esc((AI_MODELS.find(m=>m[0]===aiModel())||[,''])[1].split(' –')[0]):'API raktas neįvestas'}</small></span></button>
 <button data-go="look">${ico('palette')}<span>Išvaizda<small>Šviesus / tamsus režimas, spalva</small></span></button>
 <button data-go="backup">${ico('save')}<span>Atsarginė kopija<small>Eksportas į JSON ir CSV (Excel), importas</small></span></button>
-<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.5.1</small></span></button></div>
+<button data-go="about">${ico('info')}<span>Apie<small>Versija 0.6</small></span></button></div>
 ${persist?'':'<p class="warn" style="margin-top:14px">Šioje naršyklėje duomenų išsaugoti nepavyksta – jie dings uždarius langą. Pasidarykite atsarginę kopiją.</p>'}`;
 V.cars=()=>{const a=car();return `${header('Automobiliai','more')}<div class="list">${S.cars.map(c=>{const n=S.entries.filter(e=>e.carId===c.id);const o=n.reduce((m,e)=>Math.max(m,e.odo||0),c.startOdo||0);
  return `<div class="row carrow ${c.id===a.id?'on':''}"><span class="ic" style="background:${c.id===a.id?'var(--acc)':'var(--card2)'};color:${c.id===a.id?'var(--onacc)':'var(--ink)'}">${ico('car')}</span><button class="mid" style="all:unset;flex:1;cursor:pointer" data-act="carsel" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}</div><div class="s">${esc([c.year,c.plate].filter(Boolean).join(' · '))} · ${km(o)} · ${n.length} įr.</div>${c.vin?`<div class="s">VIN ${esc(c.vin)}</div>`:''}</button><button class="ib" data-go="car-${esc(c.id)}" aria-label="Redaguoti">${ico('edit')}</button></div>`}).join('')}</div>
@@ -532,9 +560,9 @@ V.carnew=()=>`${header('Naujas automobilis','cars')}${carForm({fuel:'Benzinas'},
 
 let remEdit=null;
 V.reminders=()=>{const c=car();const list=S.reminders.filter(r=>r.carId===c.id).sort((a,b)=>remStatus(a).rank-remStatus(b).rank);
- return `${header('Priminimai','more')}<div class="list">${list.map(r=>`<div>${remHTML(r)}<div class="btns" style="margin-top:6px"><button class="btn" data-act="remdone" data-id="${r.id}">Atlikta dabar</button><button class="btn" data-act="remedit" data-id="${r.id}">${'Keisti'}</button></div></div>`).join('')||'<div class="empty">Priminimų nėra</div>'}</div>
+ return `${header('Priminimai','more')}<div class="list">${list.map(r=>`<div>${remHTML(r)}<div class="btns" style="margin-top:6px"><button class="btn" data-act="remdone" data-id="${r.id}">Atlikta dabar</button><button class="btn" data-act="remedit" data-id="${r.id}">${'Keisti'}</button><button class="ib" style="width:48px;height:48px" data-act="remcal" data-id="${r.id}" aria-label="Į kalendorių">${ico('cal')}</button></div>${(()=>{const d=remDueDate(r);return d?`<div class="hint" style="margin-top:4px">Numatoma data: ${fd(ymd(d))}${r.everyKm&&!r.everyMonths?' (pagal tavo vidutinę ridą)':''}</div>`:''})()}</div>`).join('')||'<div class="empty">Priminimų nėra</div>'}</div>
 <div style="height:14px"></div><button class="btn p w" data-act="remnew">+ Naujas priminimas</button>
-<p class="hint">Priminimas rodomas kaip „Artėja“, kai liko mažiau nei 1000 km arba 30 dienų.</p>`};
+<p class="hint">Priminimas rodomas kaip „Artėja“, kai liko mažiau nei 1000 km arba 30 dienų. Kalendoriaus mygtukas įrašo priminimą į telefono kalendorių – tada telefonas primins net neatidarius programėlės.</p>`};
 V.remform=()=>{const r=remEdit;return `${header(r.id?'Keisti priminimą':'Naujas priminimas','reminders')}<form class="f" id="remF">
 <label class="fl">Pavadinimas<input class="inp" name="title" required value="${esc(r.title??'')}"></label>
 <div class="g2"><label class="fl">Kas kiek km<input class="inp" name="everyKm" inputmode="numeric" value="${esc(r.everyKm??'')}"></label>
@@ -565,7 +593,18 @@ V.ai=()=>{const k=aiKey();let cnt=0,tok=0;try{cnt=+(localStorage.getItem('ai-cou
 <p class="hint">Raktas saugomas tik šiame telefone. Jis neįtraukiamas į atsargines kopijas ir niekur kitur nesiunčiamas, tik tiesiai į Anthropic, kai skenuoji čekį.</p>
 <p class="hint">Raktą susikursi console.anthropic.com → API Keys → Create Key.</p>
 ${cnt?`<div class="kv"><div><span>Nuskaityta čekių</span><span>${cnt}</span></div><div><span>Panaudota žetonų</span><span>${tok.toLocaleString('lt-LT')}</span></div></div>`:''}`};
-V.about=()=>`${header('Apie','more')}<button class="btn w" data-act="diag">${DG.on?'Išjungti diagnostiką':'Įjungti diagnostiką'}</button><div style="height:10px"></div><div class="note">Auto istorija v0.5.1 – kvitų skenavimas su AI.
+V.notif=()=>{const ok='Notification' in window;const p=ok?Notification.permission:'denied';
+ return `${header('Pranešimai','more')}
+<div class="kv"><div><span>Pranešimai</span><span>${!ok?'Nepalaikoma':p==='granted'?'Įjungti':p==='denied'?'Užblokuoti':'Neįjungti'}</span></div><div><span>Foninis tikrinimas</span><span id="psync">tikrinama…</span></div></div>
+<div style="height:12px"></div>
+${p==='granted'?`<button class="btn w" data-act="ntftest">Išbandyti pranešimą</button>`:p==='denied'?`<p class="warn">Pranešimai užblokuoti. Įjunk juos telefono nustatymuose: Programos → Auto istorija (arba Brave) → Pranešimai.</p>`:`<button class="btn p w" data-act="ntfon">Įjungti pranešimus</button>`}
+<h2 class="sec">Kaip tai veikia</h2>
+<div class="note">1. Kalendorius (patikimiausia). Priminimuose spausk kalendoriaus mygtuką – priminimas įsirašys į telefono kalendorių ir telefonas primins 7 dienos prieš ir tą dieną, net jei programėlės neatidarysi.
+
+2. Atidarius programėlę. Jei kas nors artėja ar vėluoja, iškart gausi pranešimą, o ant ikonos atsiras skaičiukas.
+
+3. Fone. Kai kurie telefonai leidžia programėlei kartą per dieną pasitikrinti priminimus fone. Tai veikia ne visur, todėl kalendorius patikimesnis.</div>`};
+V.about=()=>`${header('Apie','more')}<button class="btn w" data-act="diag">${DG.on?'Išjungti diagnostiką':'Įjungti diagnostiką'}</button><div style="height:10px"></div><div class="note">Auto istorija v0.6 – priminimų pranešimai ir kalendorius.
 Įrašai, istorija, rida, kuro sąnaudos, priminimai, statistika, atsarginė kopija.
 
 Kitas etapas: kvitų skenavimas ir automatinis laukų užpildymas.
@@ -591,6 +630,7 @@ function render_(){
  else if(h==='backup'){html=V.backup();nav='more'}
  else if(h==='look'){html=V.look();nav='more'}
  else if(h==='ai'){html=V.ai();nav='more'}
+ else if(h==='notif'){html=V.notif();nav='more';after=async()=>{const s_=await regPeriodic();const el=$('#psync');if(el)el.textContent=s_==='granted'?'Įjungtas':s_==='nepalaikoma'?'Nepalaikomas':'Neleidžiamas'}}
  else if(h==='about'){html=V.about();nav='more'}
  else{html=V.home()}
  if(!h.startsWith('add')&&!h.startsWith('edit-'))draft=null;
@@ -617,6 +657,12 @@ document.addEventListener('click',async ev=>{
  if(act==='addpart'){$('#parts').insertAdjacentHTML('beforeend',partRow({}));upAll()}
  if(act==='delpart'){const r=a.closest('.part');if($('#parts').children.length>1)r.remove();else r.querySelectorAll('input').forEach(i=>i.value='')}
  if(act==='edit'){draft=null;go('edit-'+id)}
+ if(act==='remcal'){const r=S.reminders.find(x=>x.id===id);const L=calLinks(r);
+  if(!L){await ask('Negaliu apskaičiuoti datos: nurodyk priminimui mėnesius arba įvesk daugiau ridos įrašų (bent 2 savaičių laikotarpiu).','Gerai');return}
+  const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box"><p><b>${esc(L.t)}</b><br>Data: ${esc(fd(ymd(L.d)))}</p><div class="menu"><a class="btn p" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" id="gcal">Google kalendorius</a><button class="btn" style="justify-content:center;background:var(--card2)" data-ics>Kitas kalendorius (.ics failas)</button><button class="btn" style="justify-content:center;background:transparent" data-x>Uždaryti</button></div><p class="hint" style="margin:12px 0 0">Google kalendoriuje pranešimas nustatomas pagal tavo kalendoriaus nustatymus. .ics failas turi 2 priminimus: prieš 7 dienas ir tą dieną.</p></div>`;
+  $('#gcal',m).href=L.g;m.onclick=ev=>{if(ev.target===m||ev.target.closest('[data-x]'))m.remove();if(ev.target.closest('[data-ics]')){download(`priminimas-${ymd(L.d)}.ics`,L.ics,'text/calendar');m.remove()}};document.body.appendChild(m)}
+ if(act==='ntfon'){try{const p=await Notification.requestPermission();if(p==='granted'){await regPeriodic();const n=await checkNotify(true);toast(n?'Įjungta':'Įjungta – šiuo metu nieko neartėja')}else toast('Pranešimai neleisti')}catch(e){toast('Nepavyko įjungti')}render()}
+ if(act==='ntftest'){const reg=await swReg();if(reg){await reg.showNotification('Auto istorija',{body:'Pranešimai veikia ✓',icon:'icon-192.png',tag:'test'});toast('Išsiųsta')}else toast('Programėlė dar neįdiegta kaip programa')}
  if(act==='diag'){DG.on=!DG.on;try{localStorage.setItem('ai-diag',DG.on?'1':'0')}catch(e){}render()}
  if(act==='themetoggle'){applyTheme(isDark()?'light':'dark');render()}
  if(act==='settheme'){applyTheme(id);render()}
@@ -685,7 +731,9 @@ async function restore(text){let d;try{d=JSON.parse(text)}catch(e){toast('Netink
 
 /* ---------- paleidimas ---------- */
 (async()=>{applyTheme();await load();render();
- if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}})();
+ if('serviceWorker' in navigator&&location.protocol==='https:'){try{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready}catch(e){}}
+ setTimeout(()=>checkNotify(false),1500)})();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkNotify(false)});
 }
 </script>
 </body>
